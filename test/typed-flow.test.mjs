@@ -10,12 +10,12 @@ test("mixed question types can drive a single transition", async () => {
       urgent: { type: "noul", noul: 0.9 }
     } }) });
   const flow = defineFlow({ start: "check", nodes: {
-    check: decision({ evaluate: client.evaluator({
+    check: decision(client.evaluator({
       route: { type: "choice", instructions: "Route", criteria: { reply: null } },
       quality: { type: "score", instructions: "Quality", criteria: ["bad", "good"] },
       urgent: { type: "noul", instructions: "Urgent?" }
-    }), cases: [{ when: a => a.route.choice === "reply" && a.quality.score === 1 && a.urgent.noul > 0.8, next: "custom" }], default: "review" }),
-    custom: decision({ evaluate: input => input.length, cases: [{ when: n => n > 0, next: "reply" }], default: "review" }),
+    }), { cases: [{ when: a => a.route.choice === "reply" && a.quality.score === 1 && a.urgent.noul > 0.8, next: "custom" }], default: "review" }),
+    custom: decision(input => input.length, { cases: [{ when: n => n > 0, next: "reply" }], default: "review" }),
     reply: action(() => "reply"), review: action(() => "review")
   } });
   const result = await run(flow, "hello", { maxSteps: 3 });
