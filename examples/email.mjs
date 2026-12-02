@@ -19,11 +19,10 @@ const client = createDecisionClient({
 });
 
 const flow = defineFlow({ start: "classify", nodes: {
-  classify: decision({
-    evaluate: client.evaluator({
+  classify: decision(client.evaluator({
       route: { type: "choice", instructions: "Classify this email by the appropriate next action.",
         criteria: { reply: "Needs a reply", todo: "Requires a task", archive: "No action needed", review: "Unclear" } }
-    }),
+    }), {
     cases: ["reply","todo","archive"].map(next => ({ when: r => r.route.choice === next && r.route.confidence >= 0.8, next })),
     default: "review",
   }),
