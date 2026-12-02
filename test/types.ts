@@ -14,6 +14,7 @@ const check = decision(client.evaluator({
 }, next: "reply" }], default: "review" });
 const nodes = { check, reply: action(() => "reply"), review: action(() => "review") };
 const flow = defineFlow({ start: "check", nodes });
+void run(flow, "hello");
 void run(flow, "hello", { maxSteps: 3 });
 // @ts-expect-error unknown start
 defineFlow({ start: "missing", nodes });
