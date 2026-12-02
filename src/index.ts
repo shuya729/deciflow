@@ -1,9 +1,9 @@
 type Awaitable<T> = T | Promise<T>;
-export type Decision<I, O> = {
+export type Decision<I, O, N extends string = string> = {
   kind: "decision";
   evaluate: (input: I) => Awaitable<O>;
-  cases: readonly { when: (output: O) => boolean; next: string }[];
-  default: string;
+  cases: readonly { when: (output: O) => boolean; next: N }[];
+  default: N;
 };
 export type Action<I, R> = {
   kind: "action";
@@ -21,7 +21,7 @@ export type Result<I, R> =
   | { status: "failed"; error: unknown; trace: readonly Trace<I,R>[] };
 
 // Erase the model output only after binding its typed predicates.
-export function decision<I,O>(node: Omit<Decision<I,O>, "kind">): Decision<I,unknown> {
+export function decision<I,O,const N extends string>(node: Omit<Decision<I,O,N>, "kind">): Decision<I,unknown,N> {
   return {
     kind: "decision", evaluate: node.evaluate, default: node.default,
     cases: node.cases.map(c => ({next:c.next, when: output => c.when(output as O)}))
@@ -34,6 +34,16 @@ export type Flow<I,R> = {
   start: string;
   nodes: Readonly<Record<string, Decision<I,unknown> | Action<I,R>>>;
 };
+// Preserve literal node names and validate all statically known targets.
+type Targets<T> = T extends { kind: "decision"; default: infer N; cases: readonly { next: infer C }[] } ? N | C : never;
+type InvalidTargets<N> = Exclude<Targets<N[keyof N]>, keyof N>;
+export function defineFlow<const N extends Record<string, {kind: "decision" | "action"}>>(
+  flow: { start: keyof N & string; nodes: N } &
+    (InvalidTargets<N> extends never ? unknown : { invalidTargets: InvalidTargets<N> })
+): { start: keyof N & string; nodes: N } {
+  return flow;
+}
+
 export async function run<I,R>(flow: Flow<I,R>, input: I, options: {maxSteps:number}): Promise<Result<I,R>> {
   if (!Number.isSafeInteger(options.maxSteps) || options.maxSteps < 1)
     throw new RangeError("maxSteps must be a positive safe integer");
