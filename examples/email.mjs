@@ -1,4 +1,4 @@
-import { decision, action, run, createDecisionClient } from "../dist/index.js";
+import { decision, action, run, createDecisionClient, defineFlow } from "../dist/index.js";
 
 const { DECISION_API_URL, DECISION_API_KEY, DECISION_MODEL } = process.env;
 const live = Boolean(DECISION_API_URL || DECISION_API_KEY || DECISION_MODEL);
@@ -18,18 +18,17 @@ const client = createDecisionClient({
   },
 });
 
-const flow = { start: "classify", nodes: {
-  classify: decision({
-    evaluate: async email => (await client.evaluate(email, {
+const flow = defineFlow({ start: "classify", nodes: {
+  classify: decision(client.evaluator({
       route: { type: "choice", instructions: "Classify this email by the appropriate next action.",
         criteria: { reply: "Needs a reply", todo: "Requires a task", archive: "No action needed", review: "Unclear" } }
-    })).route,
-    cases: ["reply","todo","archive"].map(next => ({ when: r => r.choice === next && r.confidence >= 0.8, next })),
+    }), {
+    cases: ["reply","todo","archive"].map(next => ({ when: r => r.route.choice === next && r.route.confidence >= 0.8, next })),
     default: "review",
   }),
   reply: action(() => "reply"), todo: action(() => "todo"),
   archive: action(() => "archive"), review: action(() => "review"),
-}};
+}});
 const result = await run(flow, { from: "sender@example.com", to: ["recipient@example.com"], bcc: [], body: "deadline tomorrow" }, { maxSteps: 10 });
 console.log(JSON.stringify(result, null, 2));
 if (result.status !== "completed") process.exitCode = 1;

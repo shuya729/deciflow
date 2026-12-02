@@ -13,7 +13,7 @@ npm run example
 The [email classification example](examples/email.mjs) runs offline by default. To use a live model, set `DECISION_API_URL` (full endpoint URL), `DECISION_API_KEY`, and `DECISION_MODEL`.
 
 ```ts
-import { createDecisionClient, decision, action, run, type Flow } from "./src/index.js";
+import { createDecisionClient, decision, action, run, defineFlow } from "./src/index.js";
 
 const client = createDecisionClient({
   endpoint: "https://example.com/decisions",
@@ -21,24 +21,23 @@ const client = createDecisionClient({
   model: "your-model",
 });
 
-const flow: Flow<string, string> = {
+const flow = defineFlow({
   start: "classify",
   nodes: {
-    classify: decision({
-      evaluate: async (input: string) => (await client.evaluate(input, {
+    classify: decision(client.evaluator({
         route: {
           type: "choice",
           instructions: "Does this message require a reply?",
           criteria: { reply: "Needs a reply", review: "Unclear or no reply needed" },
         },
-      })).route,
-      cases: [{ when: r => r.choice === "reply" && r.confidence >= 0.8, next: "reply" }],
+      }), {
+      cases: [{ when: r => r.route.choice === "reply" && r.route.confidence >= 0.8, next: "reply" }],
       default: "review",
     }),
     reply: action(() => "reply"),
     review: action(() => "review"),
   },
-};
+});
 
 const result = await run(flow, "Hello?", { maxSteps: 10 });
 ```

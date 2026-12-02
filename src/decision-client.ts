@@ -15,7 +15,7 @@ export function createDecisionClient(options: { endpoint: string; apiKey: string
   const endpoint = new URL(options.endpoint);
   if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:") throw new Error("Invalid protocol");
   const request = options.fetch ?? globalThis.fetch;
-  return {
+  const client = {
     async evaluate<const Q extends Record<string, Question>>(state: State, questions: Q, signal?: AbortSignal): Promise<Answers<Q>> {
       const response = await request(endpoint, {
         method: "POST",
@@ -36,6 +36,12 @@ export function createDecisionClient(options: { endpoint: string; apiKey: string
         if (!valid) throw new Error("Invalid answer: " + id);
       }
       return body.answers as Answers<Q>;
+    },
+  };
+  return {
+    ...client,
+    evaluator<const Q extends Record<string, Question>>(questions: Q) {
+      return (state: State): Promise<Answers<Q>> => client.evaluate(state, questions);
     },
   };
 }
