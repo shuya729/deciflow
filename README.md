@@ -24,14 +24,13 @@ const client = createDecisionClient({
 const flow = defineFlow({
   start: "classify",
   nodes: {
-    classify: decision({
-      evaluate: client.evaluator({
+    classify: decision(client.evaluator({
         route: {
           type: "choice",
           instructions: "Does this message require a reply?",
           criteria: { reply: "Needs a reply", review: "Unclear or no reply needed" },
         },
-      }),
+      }), {
       cases: [{ when: r => r.route.choice === "reply" && r.route.confidence >= 0.8, next: "reply" }],
       default: "review",
     }),
