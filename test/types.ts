@@ -1,10 +1,10 @@
 import { defineFlow, decision, action, run, createDecisionClient } from "../src/index.js";
 const client = createDecisionClient({ endpoint: "https://example.invalid", apiKey: "", model: "" });
-const check = decision({ evaluate: client.evaluator({
+const check = decision(client.evaluator({
   route: { type: "choice", instructions: "Route", criteria: { reply: null } },
   quality: { type: "score", instructions: "Quality", criteria: ["bad", "good"] },
   urgent: { type: "noul", instructions: "Urgent?" }
-}), cases: [{ when: a => {
+}), { cases: [{ when: a => {
   const choice: string = a.route.choice;
   const score: number = a.quality.score;
   const noul: number = a.urgent.noul;
