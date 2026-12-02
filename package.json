@@ -12,9 +12,13 @@
   "scripts": {
     "build": "tsc",
     "test": "npm run build && tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext test/types.ts && node --test test/*.test.mjs",
-    "example": "npm run build && node examples/email.mjs"
+    "example": "npm run build && node examples/email.mjs",
+    "lint": "biome lint src test examples",
+    "format": "biome format --write src test examples",
+    "format:check": "biome format src test examples"
   },
   "devDependencies": {
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@biomejs/biome": "2.3.0"
   }
 }
