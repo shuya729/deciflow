@@ -67,3 +67,6 @@ export async function run<I,R>(flow: Flow<I,R>, input: I, options: {maxSteps:num
   }
   return {status:"maxSteps",trace};
 }
+
+export { createDecisionClient } from "./decision-client.js";
+export type { State, Question, Answers } from "./decision-client.js";

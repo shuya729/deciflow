@@ -1,15 +1,14 @@
-import { decision, action, run } from "../dist/index.js";
-import { createSystemOneClient } from "../dist/system-one.js";
+import { decision, action, run, createDecisionClient } from "../dist/index.js";
 
-const { SYSTEM_ONE_BASE_URL, SYSTEM_ONE_API_KEY, SYSTEM_ONE_MODEL } = process.env;
-const live = Boolean(SYSTEM_ONE_BASE_URL || SYSTEM_ONE_API_KEY || SYSTEM_ONE_MODEL);
-if (live && !(SYSTEM_ONE_BASE_URL && SYSTEM_ONE_API_KEY && SYSTEM_ONE_MODEL))
-  throw new Error("Set all three SYSTEM_ONE environment variables");
+const { DECISION_API_URL, DECISION_API_KEY, DECISION_MODEL } = process.env;
+const live = Boolean(DECISION_API_URL || DECISION_API_KEY || DECISION_MODEL);
+if (live && !(DECISION_API_URL && DECISION_API_KEY && DECISION_MODEL))
+  throw new Error("Set all three DECISION environment variables");
 
-const client = createSystemOneClient({
-  baseUrl: SYSTEM_ONE_BASE_URL ?? "https://example.invalid",
-  apiKey: SYSTEM_ONE_API_KEY ?? "mock",
-  model: SYSTEM_ONE_MODEL ?? "mock",
+const client = createDecisionClient({
+  endpoint: DECISION_API_URL ?? "https://example.invalid",
+  apiKey: DECISION_API_KEY ?? "mock",
+  model: DECISION_MODEL ?? "mock",
   // Offline mode exercises the same client and response validation.
   fetch: live ? globalThis.fetch : async (_url, init) => {
     const { state } = JSON.parse(init.body);

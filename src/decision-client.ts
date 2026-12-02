@@ -11,8 +11,8 @@ export type Answers<Q extends Record<string, Question>> = { [K in keyof Q]: Answ
 const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const probability = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 const probabilities = (v: unknown) => record(v) && Object.values(v).every(probability);
-export function createSystemOneClient(options: { baseUrl: string; apiKey: string; model: string; fetch?: typeof fetch }) {
-  const endpoint = new URL(options.baseUrl.replace(/\/+$/, "") + "/systemone");
+export function createDecisionClient(options: { endpoint: string; apiKey: string; model: string; fetch?: typeof fetch }) {
+  const endpoint = new URL(options.endpoint);
   if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:") throw new Error("Invalid protocol");
   const request = options.fetch ?? globalThis.fetch;
   return {
@@ -24,9 +24,9 @@ export function createSystemOneClient(options: { baseUrl: string; apiKey: string
         signal,
         redirect: "error",
       });
-      if (!response.ok) throw new Error("System One HTTP " + response.status);
+      if (!response.ok) throw new Error("Decision API HTTP " + response.status);
       const body: unknown = await response.json();
-      if (!record(body) || !record(body.answers)) throw new Error("Invalid System One response");
+      if (!record(body) || !record(body.answers)) throw new Error("Invalid Decision API response");
       for (const [id, q] of Object.entries(questions)) {
         const a = body.answers[id];
         if (!record(a) || a.type !== q.type) throw new Error("Invalid answer: " + id);
