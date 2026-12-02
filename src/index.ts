@@ -44,8 +44,9 @@ export function defineFlow<const N extends Record<string, {kind: "decision" | "a
   return flow;
 }
 
-export async function run<I,R>(flow: Flow<I,R>, input: I, options: {maxSteps:number}): Promise<Result<I,R>> {
-  if (!Number.isSafeInteger(options.maxSteps) || options.maxSteps < 1)
+export async function run<I,R>(flow: Flow<I,R>, input: I, options: {maxSteps?:number} = {}): Promise<Result<I,R>> {
+  const { maxSteps } = options;
+  if (maxSteps !== undefined && (!Number.isSafeInteger(maxSteps) || maxSteps < 1))
     throw new RangeError("maxSteps must be a positive safe integer");
   const nodes = new Map(Object.entries(flow.nodes));
   if (!nodes.has(flow.start)) throw new Error("Unknown start node");
@@ -58,7 +59,7 @@ export async function run<I,R>(flow: Flow<I,R>, input: I, options: {maxSteps:num
   const trace: Trace<I,R>[] = [];
   const decisions: DecisionTrace<I>[] = [];
   let id = flow.start;
-  for (let step=0; step<options.maxSteps; step++) {
+  for (let step=0; step<(maxSteps ?? Infinity); step++) {
     const node = nodes.get(id)!;
     try {
       if (node.kind === "action") {
