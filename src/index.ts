@@ -21,7 +21,7 @@ export type Result<I, R> =
   | { status: "failed"; error: unknown; trace: readonly Trace<I,R>[] };
 
 // Erase the model output only after binding its typed predicates.
-export function decision<I,O,const N extends string>(node: Omit<Decision<I,O,N>, "kind">): Decision<I,unknown,N> {
+export function decision<I,O,const N extends string>(node: { evaluate: (input: I) => Awaitable<O>; cases: readonly { when: (output: NoInfer<O>) => boolean; next: N }[]; default: N }): Decision<I,unknown,N> {
   return {
     kind: "decision", evaluate: node.evaluate, default: node.default,
     cases: node.cases.map(c => ({next:c.next, when: output => c.when(output as O)}))
