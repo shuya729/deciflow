@@ -39,11 +39,11 @@ const flow = defineFlow({
   },
 });
 
-const result = await run(flow, "Hello?", { maxSteps: 10 });
+const result = await run(flow, "Hello?");
 ```
 
 The client sends `model`, `state`, and `questions` as JSON and expects `answers`. Custom asynchronous evaluation functions are also supported.
 
-Cases are evaluated in declaration order; the first match wins. The default is required. Cycles are allowed; maxSteps counts all executed nodes, including the terminal action. Invalid graph references throw before execution. Runtime errors return a failed result with a trace. Actions receive the original input and prior decision trace and terminate execution. Inputs and outputs are retained by reference; callers should treat them as immutable and handle sensitive data before exporting traces. Routing is deterministic given model outputs, not necessarily across model calls.
+Cases are evaluated in declaration order; the first match wins. The default is required. Cycles are allowed. Execution has no step limit by default; optional `maxSteps` counts all executed nodes, including the terminal action. Set it when cycles may otherwise run indefinitely. Invalid graph references throw before execution. Runtime errors return a failed result with a trace. Actions receive the original input and prior decision trace and terminate execution. Inputs and outputs are retained by reference; callers should treat them as immutable and handle sensitive data before exporting traces. Routing is deterministic given model outputs, not necessarily across model calls.
 
 The email example never sends or modifies real mail.
