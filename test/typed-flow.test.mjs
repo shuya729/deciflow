@@ -8,11 +8,15 @@ import {
   createDecisionClient,
 } from "../dist/index.js";
 
+const clientOptions = {
+  endpoint: "https://example.invalid",
+  apiKey: "mock",
+  model: "mock",
+};
+
 test("mixed question types can drive a single transition", async () => {
   const client = createDecisionClient({
-    endpoint: "https://example.invalid",
-    apiKey: "mock",
-    model: "mock",
+    ...clientOptions,
     fetch: async () =>
       Response.json({
         answers: {
@@ -75,4 +79,31 @@ test("mixed question types can drive a single transition", async () => {
   assert.equal(result.status, "completed");
   assert.equal(result.output, "reply");
   assert.equal(result.trace.length, 3);
+});
+
+test("rejects an unsuccessful HTTP response", async () => {
+  const client = createDecisionClient({
+    ...clientOptions,
+    fetch: async () => new Response(null, { status: 503 }),
+  });
+  await assert.rejects(
+    client.evaluate("hello", {
+      urgent: { type: "noul", instructions: "Urgent?" },
+    }),
+    { message: "Decision API HTTP 503" },
+  );
+});
+
+test("rejects an answer outside the allowed range", async () => {
+  const client = createDecisionClient({
+    ...clientOptions,
+    fetch: async () =>
+      Response.json({ answers: { urgent: { type: "noul", noul: 1.1 } } }),
+  });
+  await assert.rejects(
+    client.evaluate("hello", {
+      urgent: { type: "noul", instructions: "Urgent?" },
+    }),
+    { message: "Invalid answer: urgent" },
+  );
 });

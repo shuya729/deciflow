@@ -22,6 +22,29 @@ test("threshold and trace", async () => {
 });
 test("default", async () =>
   assert.equal((await run(flow, 0.3, { maxSteps: 2 })).output, "review"));
+
+test("the first matching branch wins when conditions overlap", async () => {
+  const result = await run(
+    {
+      start: "d",
+      nodes: {
+        ...flow.nodes,
+        d: decision((score) => score, {
+          cases: [
+            { when: (score) => score >= 0.8, next: "a" },
+            { when: (score) => score >= 0.5, next: "b" },
+          ],
+          default: "b",
+        }),
+      },
+    },
+    0.9,
+  );
+  assert.equal(result.status, "completed");
+  assert.equal(result.output, "yes");
+  assert.equal(result.trace[0].next, "a");
+});
+
 test("cycle limit", async () => {
   const r = await run(
     {
