@@ -1,49 +1,39 @@
 # DecisionFlow
 
-A minimal TypeScript library for composing asynchronous decision models into a graph ending in a terminal action. Includes an optional HTTP decision client and has no runtime dependencies.
+DecisionFlow is a TypeScript library for running workflows that branch or loop based on decision results.
 
-## Getting started
+## Quick start
+
+In this repository, use Node.js 22 or 24 and run:
 
 ```sh
-npm install
-npm test
-npm run example
+npm ci
+npm run build
 ```
 
-The [email classification example](examples/email.mjs) runs offline by default. To use a live model, set `DECISION_API_URL` (full endpoint URL), `DECISION_API_KEY`, and `DECISION_MODEL`.
+Save this as `quickstart.mjs` in the repository root:
 
-```ts
-import { createDecisionClient, decision, action, run, defineFlow } from "./src/index.js";
-
-const client = createDecisionClient({
-  endpoint: "https://example.com/decisions",
-  apiKey: "your-api-key",
-  model: "your-model",
-});
+```js
+import { action, decision, defineFlow, run } from "decision-flow";
 
 const flow = defineFlow({
-  start: "classify",
+  start: "check",
   nodes: {
-    classify: decision(client.evaluator({
-        route: {
-          type: "choice",
-          instructions: "Does this message require a reply?",
-          criteria: { reply: "Needs a reply", review: "Unclear or no reply needed" },
-        },
-      }), {
-      cases: [{ when: r => r.route.choice === "reply" && r.route.confidence >= 0.8, next: "reply" }],
-      default: "review",
+    check: decision((message) => message.endsWith("?"), {
+      cases: [{ when: (isQuestion) => isQuestion, next: "reply" }],
+      default: "archive",
     }),
-    reply: action(() => "reply"),
-    review: action(() => "review"),
+    reply: action(() => "Reply to the message"),
+    archive: action(() => "Archive the message"),
   },
 });
 
-const result = await run(flow, "Hello?");
+const result = await run(flow, "Can you send an update?");
+if (result.status === "completed") console.log(result.output);
 ```
 
-The client sends `model`, `state`, and `questions` as JSON and expects `answers`. Custom asynchronous evaluation functions are also supported.
+Run `node quickstart.mjs`. It prints `Reply to the message`.
 
-Cases are evaluated in declaration order; the first match wins. The default is required. Cycles are allowed. Execution has no step limit by default; optional `maxSteps` counts all executed nodes, including the terminal action. Set it when cycles may otherwise run indefinitely. Invalid graph references throw before execution. Runtime errors return a failed result with a trace. Actions receive the original input and prior decision trace and terminate execution. Inputs and outputs are retained by reference; callers should treat them as immutable and handle sensitive data before exporting traces. Routing is deterministic given model outputs, not necessarily across model calls.
+A decision takes the first matching branch or follows its `default` branch. An action ends the flow and returns its output. For flows that can loop, pass `{ maxSteps: 10 }` as the third argument to `run` to limit execution.
 
-The email example never sends or modifies real mail.
+Run `npm run example` to try the bundled [email classification example](examples/email.mjs) offline.
