@@ -1,6 +1,6 @@
-# DecisionFlow
+# DeciFlow
 
-DecisionFlow is a TypeScript library for running workflows that branch or loop based on decision results.
+DeciFlow is a TypeScript library for running workflows that branch or loop based on decision results.
 
 ## Quick start
 
@@ -14,7 +14,7 @@ npm run build
 Save this as `quickstart.mjs` in the repository root:
 
 ```js
-import { action, decision, defineFlow, run } from "decision-flow";
+import { action, decision, defineFlow, run } from "deciflow";
 
 const flow = defineFlow({
   start: "check",

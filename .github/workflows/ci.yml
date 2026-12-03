@@ -21,3 +21,24 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run example
+      - name: Check the packed npm package
+        run: |
+          package_dir="$(mktemp -d)"
+          trap 'rm -rf "$package_dir"' EXIT
+          npm pack --pack-destination "$package_dir"
+          cd "$package_dir"
+          npm install --offline --no-audit --no-fund ./*.tgz
+          cat > smoke.mjs <<'EOF'
+          import { action, defineFlow, run } from "deciflow";
+
+          const flow = defineFlow({
+            start: "done",
+            nodes: { done: action(() => "ok") },
+          });
+          const result = await run(flow, null);
+          if (result.status !== "completed" || result.output !== "ok") {
+            throw new Error("Unexpected result from the installed package");
+          }
+          EOF
+          "$GITHUB_WORKSPACE/node_modules/.bin/tsc" --noEmit --allowJs --checkJs --strict --target ES2022 --module NodeNext smoke.mjs
+          node smoke.mjs
