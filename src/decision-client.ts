@@ -44,17 +44,33 @@ export function createDecisionClient(options: {
   apiKey: string;
   model: string;
   fetch?: typeof fetch;
+  timeoutMs?: number;
 }) {
   const endpoint = new URL(options.endpoint);
   if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:")
     throw new Error("Invalid protocol");
   const request = options.fetch ?? globalThis.fetch;
+  const { timeoutMs } = options;
+  if (
+    timeoutMs !== undefined &&
+    (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647)
+  )
+    throw new RangeError("timeoutMs must be an integer from 1 to 2147483647");
+
   const client = {
     async evaluate<const Q extends Record<string, Question>>(
       state: State,
       questions: Q,
       signal?: AbortSignal,
     ): Promise<Answers<Q>> {
+      let requestSignal = signal;
+      if (timeoutMs !== undefined) {
+        const timeoutSignal = AbortSignal.timeout(timeoutMs);
+        requestSignal = signal
+          ? AbortSignal.any([signal, timeoutSignal])
+          : timeoutSignal;
+      }
+
       const response = await request(endpoint, {
         method: "POST",
         headers: {
@@ -62,7 +78,7 @@ export function createDecisionClient(options: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ model: options.model, state, questions }),
-        signal,
+        signal: requestSignal,
         redirect: "error",
       });
       if (!response.ok) throw new Error(`Decision API HTTP ${response.status}`);
