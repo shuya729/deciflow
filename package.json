@@ -1,9 +1,19 @@
 {
-  "name": "decision-flow",
+  "name": "deciflow",
   "version": "0.1.0",
-  "private": true,
+  "description": "TypeScript library for workflows that branch or loop based on decision results.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shuya729/deciflow.git"
+  },
   "type": "module",
+  "engines": {
+    "node": "^22 || ^24"
+  },
+  "files": [
+    "dist/"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -12,6 +22,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "prepack": "npm run build",
     "test": "npm run build && tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext test/types.ts && node --test test/*.test.mjs",
     "example": "npm run build && node examples/email.mjs",
     "lint": "biome lint src test examples",
