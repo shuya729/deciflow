@@ -57,6 +57,37 @@ test("cycle limit", async () => {
   assert.equal(r.status, "maxSteps");
   assert.equal(r.trace.length, 3);
 });
+
+test("evaluators and the action share the decision history for each run", async () => {
+  const histories = [];
+  const retry = decision(
+    (limit, history) => {
+      histories.push(history);
+      return history.length + 1 < limit;
+    },
+    {
+      cases: [{ when: (again) => again, next: "retry" }],
+      default: "done",
+    },
+  );
+  const done = action((_, history) => {
+    assert.equal(history, histories.at(-1));
+    return history.map(({ next }) => next);
+  });
+  const retryFlow = { start: "retry", nodes: { retry, done } };
+
+  const firstRun = await run(retryFlow, 3, { maxSteps: 4 });
+  assert.equal(firstRun.status, "completed");
+  assert.deepEqual(firstRun.output, ["retry", "retry", "done"]);
+  assert.equal(histories[0], histories[1]);
+  assert.equal(histories[1], histories[2]);
+
+  const secondRun = await run(retryFlow, 1, { maxSteps: 2 });
+  assert.equal(secondRun.status, "completed");
+  assert.deepEqual(secondRun.output, ["done"]);
+  assert.notEqual(histories[2], histories[3]);
+});
+
 test("action failure", async () => {
   const r = await run(
     {
