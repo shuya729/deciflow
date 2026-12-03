@@ -9,6 +9,7 @@ const client = createDecisionClient({
   endpoint: "https://example.invalid",
   apiKey: "",
   model: "",
+  timeoutMs: 3_000,
 });
 const check = decision(
   client.evaluator({

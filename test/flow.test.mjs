@@ -58,11 +58,12 @@ test("cycle limit", async () => {
   assert.equal(r.trace.length, 3);
 });
 
-test("evaluators and the action share the decision history for each run", async () => {
-  const histories = [];
+test("evaluators and the action share history within concurrent runs", async () => {
+  const histories = new Map();
   const retry = decision(
     (limit, history) => {
-      histories.push(history);
+      assert.equal(history, histories.get(limit) ?? history);
+      histories.set(limit, history);
       return history.length + 1 < limit;
     },
     {
@@ -70,31 +71,88 @@ test("evaluators and the action share the decision history for each run", async 
       default: "done",
     },
   );
-  const done = action((_, history) => {
-    assert.equal(history, histories.at(-1));
+  const done = action((limit, history) => {
+    assert.equal(history, histories.get(limit));
+    assert.ok(history.every(({ input }) => input === limit));
     return history.map(({ next }) => next);
   });
   const retryFlow = { start: "retry", nodes: { retry, done } };
 
-  const firstRun = await run(retryFlow, 3, { maxSteps: 4 });
+  const [firstRun, secondRun] = await Promise.all([
+    run(retryFlow, 3, { maxSteps: 4 }),
+    run(retryFlow, 1, { maxSteps: 2 }),
+  ]);
   assert.equal(firstRun.status, "completed");
   assert.deepEqual(firstRun.output, ["retry", "retry", "done"]);
-  assert.equal(histories[0], histories[1]);
-  assert.equal(histories[1], histories[2]);
-
-  const secondRun = await run(retryFlow, 1, { maxSteps: 2 });
   assert.equal(secondRun.status, "completed");
   assert.deepEqual(secondRun.output, ["done"]);
-  assert.notEqual(histories[2], histories[3]);
+  assert.notEqual(histories.get(3), histories.get(1));
+});
+
+test("decision failures preserve prior trace and stop execution", async (t) => {
+  const error = new Error("decision failed");
+  const failures = {
+    "evaluation rejects": decision(
+      async () => {
+        throw error;
+      },
+      {
+        cases: [],
+        default: "done",
+      },
+    ),
+    "condition throws": decision(() => true, {
+      cases: [
+        {
+          when: () => {
+            throw error;
+          },
+          next: "done",
+        },
+      ],
+      default: "done",
+    }),
+  };
+
+  for (const [name, failingDecision] of Object.entries(failures)) {
+    await t.test(name, async () => {
+      const finish = t.mock.fn(() => "done");
+      const result = await run(
+        {
+          start: "first",
+          nodes: {
+            first: decision(() => 1, { cases: [], default: "check" }),
+            check: failingDecision,
+            done: action(finish),
+          },
+        },
+        "hello",
+      );
+      assert.equal(result.status, "failed");
+      assert.equal(result.error, error);
+      assert.deepEqual(result.trace, [
+        {
+          kind: "decision",
+          node: "first",
+          input: "hello",
+          output: 1,
+          next: "check",
+        },
+        { kind: "error", node: "check", input: "hello", error },
+      ]);
+      assert.equal(finish.mock.callCount(), 0);
+    });
+  }
 });
 
 test("action failure", async () => {
+  const error = new Error("oops");
   const r = await run(
     {
       start: "a",
       nodes: {
         a: action(() => {
-          throw Error("oops");
+          throw error;
         }),
       },
     },
@@ -102,6 +160,8 @@ test("action failure", async () => {
     { maxSteps: 1 },
   );
   assert.equal(r.status, "failed");
+  assert.equal(r.error, error);
+  assert.deepEqual(r.trace, [{ kind: "error", node: "a", input: null, error }]);
 });
 test("invalid target", async () =>
   assert.rejects(

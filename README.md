@@ -51,3 +51,5 @@ Decision evaluators and action callbacks receive `(input, history)`, with prior 
 Execution has no step limit by default. For flows that can loop, pass `{ maxSteps: 10 }` as the third argument. Each decision or action execution counts as one step. An invalid `maxSteps` (anything other than a positive safe integer when provided) or an unknown start or target node causes the returned promise to reject before execution.
 
 From the checkout, run `npm run example` to try the [email classification example](examples/email.mjs) offline. With a live endpoint, the decision client sends the input to the configured API. The result's `trace` also contains the input.
+
+Set a per-request deadline with `createDecisionClient({ endpoint, apiKey, model, timeoutMs: 3_000 })`. This optional deadline covers reading the response body. If `evaluate()` also receives an abort signal, either can cancel the request.
