@@ -58,7 +58,7 @@ test("cycle limit", async () => {
   assert.equal(r.trace.length, 3);
 });
 
-test("evaluators receive a snapshot of earlier decisions in each run", async () => {
+test("evaluators and the action share the decision history for each run", async () => {
   const histories = [];
   const retry = decision(
     (limit, history) => {
@@ -70,32 +70,22 @@ test("evaluators receive a snapshot of earlier decisions in each run", async () 
       default: "done",
     },
   );
-  const retryFlow = {
-    start: "retry",
-    nodes: { retry, done: action((_, history) => history.length) },
-  };
+  const done = action((_, history) => {
+    assert.equal(history, histories.at(-1));
+    return history.map(({ next }) => next);
+  });
+  const retryFlow = { start: "retry", nodes: { retry, done } };
 
   const firstRun = await run(retryFlow, 3, { maxSteps: 4 });
   assert.equal(firstRun.status, "completed");
-  assert.equal(firstRun.output, 3);
+  assert.deepEqual(firstRun.output, ["retry", "retry", "done"]);
+  assert.equal(histories[0], histories[1]);
+  assert.equal(histories[1], histories[2]);
 
   const secondRun = await run(retryFlow, 1, { maxSteps: 2 });
   assert.equal(secondRun.status, "completed");
-  assert.equal(secondRun.output, 1);
-  assert.deepEqual(histories, [
-    [],
-    firstRun.trace.slice(0, 1),
-    firstRun.trace.slice(0, 2),
-    [],
-  ]);
-});
-
-test("calling evaluate directly defaults to an empty history", async () => {
-  const node = decision((input, history) => [input, history], {
-    cases: [],
-    default: "done",
-  });
-  assert.deepEqual(await node.evaluate("hello"), ["hello", []]);
+  assert.deepEqual(secondRun.output, ["done"]);
+  assert.notEqual(histories[2], histories[3]);
 });
 
 test("action failure", async () => {

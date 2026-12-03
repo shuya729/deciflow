@@ -1,20 +1,20 @@
 type Awaitable<T> = T | Promise<T>;
 export type Decision<I, O, N extends string = string> = {
   kind: "decision";
-  evaluate: (input: I, trace?: readonly DecisionTrace<I>[]) => Awaitable<O>;
+  evaluate: (input: I, history: readonly DecisionTrace<I>[]) => Awaitable<O>;
   cases: readonly { when: (output: O) => boolean; next: N }[];
   default: N;
 };
 export type Action<I, R> = {
   kind: "action";
-  execute: (input: I, trace: readonly DecisionTrace<I>[]) => Awaitable<R>;
+  execute: (input: I, history: readonly DecisionTrace<I>[]) => Awaitable<R>;
 };
 export type DecisionTrace<I> = {
-  node: string;
-  kind: "decision";
-  input: I;
-  output: unknown;
-  next: string;
+  readonly node: string;
+  readonly kind: "decision";
+  readonly input: I;
+  readonly output: unknown;
+  readonly next: string;
 };
 export type Trace<I, R> =
   | DecisionTrace<I>
@@ -27,7 +27,7 @@ export type Result<I, R> =
 
 // Erase the model output only after binding its typed predicates.
 export function decision<I, O, const N extends string>(
-  evaluate: (input: I, trace: readonly DecisionTrace<I>[]) => Awaitable<O>,
+  evaluate: Decision<I, O, N>["evaluate"],
   node: {
     cases: readonly { when: (output: O) => boolean; next: N }[];
     default: N;
@@ -35,9 +35,7 @@ export function decision<I, O, const N extends string>(
 ): Decision<I, unknown, N> {
   return {
     kind: "decision",
-    evaluate(input, trace = []) {
-      return evaluate.call(this, input, trace);
-    },
+    evaluate,
     default: node.default,
     cases: node.cases.map((c) => ({
       next: c.next,
@@ -99,11 +97,11 @@ export async function run<I, R>(
     try {
       if (!node) throw new Error(`Unknown node ${id}`);
       if (node.kind === "action") {
-        const output = await node.execute(input, decisions.slice());
+        const output = await node.execute(input, decisions);
         trace.push({ node: id, kind: "action", input, output });
         return { status: "completed", output, trace };
       }
-      const output = await node.evaluate(input, decisions.slice());
+      const output = await node.evaluate(input, decisions);
       const next = node.cases.find((c) => c.when(output))?.next ?? node.default;
       const entry: DecisionTrace<I> = {
         node: id,
