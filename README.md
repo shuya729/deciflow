@@ -4,14 +4,18 @@ DeciFlow is a TypeScript library for running workflows that branch or loop based
 
 ## Quick start
 
-In this repository, use Node.js 22 or 24 and run:
+Use Node.js 22 or 24 and ESM. Build an installable package from source.
 
 ```sh
+git clone https://github.com/shuya729/deciflow.git
+cd deciflow
 npm ci
-npm run build
+npm pack
 ```
 
-Save this as `quickstart.mjs` in the repository root:
+In your project, run `npm install /path/to/deciflow-0.1.0.tgz` with the path to the tarball printed by `npm pack`.
+
+Save this as `quickstart.mjs` in your project and run `node quickstart.mjs`. It prints `Reply to the message`.
 
 ```js
 import { action, decision, defineFlow, run } from "deciflow";
@@ -32,8 +36,16 @@ const result = await run(flow, "Can you send an update?");
 if (result.status === "completed") console.log(result.output);
 ```
 
-Run `node quickstart.mjs`. It prints `Reply to the message`.
+## Running a flow
 
-A decision takes the first matching branch or follows its `default` branch. An action ends the flow and returns its output. For flows that can loop, pass `{ maxSteps: 10 }` as the third argument to `run` to limit execution.
+A decision takes the first matching branch in declaration order, or its `default` branch if none match. An action ends the flow.
 
-Run `npm run example` to try the bundled [email classification example](examples/email.mjs) offline.
+`run()` returns a `trace` and one of these statuses.
+
+- `completed` with the action's `output`.
+- `maxSteps` if the step budget runs out before an action completes.
+- `failed` with the `error` if a decision or action throws or rejects, or a branch condition throws.
+
+Execution has no step limit by default. For flows that can loop, pass `{ maxSteps: 10 }` as the third argument. Each decision or action execution counts as one step. An invalid `maxSteps` (anything other than a positive safe integer when provided) or an unknown start or target node causes the returned promise to reject before execution.
+
+From the checkout, run `npm run example` to try the [email classification example](examples/email.mjs) offline. With a live endpoint, the decision client sends the input to the configured API. The result's `trace` also contains the input.
