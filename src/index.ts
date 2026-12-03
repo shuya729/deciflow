@@ -1,7 +1,7 @@
 type Awaitable<T> = T | Promise<T>;
 export type Decision<I, O, N extends string = string> = {
   kind: "decision";
-  evaluate: (input: I) => Awaitable<O>;
+  evaluate: (input: I, trace?: readonly DecisionTrace<I>[]) => Awaitable<O>;
   cases: readonly { when: (output: O) => boolean; next: N }[];
   default: N;
 };
@@ -27,7 +27,7 @@ export type Result<I, R> =
 
 // Erase the model output only after binding its typed predicates.
 export function decision<I, O, const N extends string>(
-  evaluate: (input: I) => Awaitable<O>,
+  evaluate: (input: I, trace: readonly DecisionTrace<I>[]) => Awaitable<O>,
   node: {
     cases: readonly { when: (output: O) => boolean; next: N }[];
     default: N;
@@ -35,7 +35,9 @@ export function decision<I, O, const N extends string>(
 ): Decision<I, unknown, N> {
   return {
     kind: "decision",
-    evaluate,
+    evaluate(input, trace = []) {
+      return evaluate.call(this, input, trace);
+    },
     default: node.default,
     cases: node.cases.map((c) => ({
       next: c.next,
@@ -101,7 +103,7 @@ export async function run<I, R>(
         trace.push({ node: id, kind: "action", input, output });
         return { status: "completed", output, trace };
       }
-      const output = await node.evaluate(input);
+      const output = await node.evaluate(input, decisions.slice());
       const next = node.cases.find((c) => c.when(output))?.next ?? node.default;
       const entry: DecisionTrace<I> = {
         node: id,

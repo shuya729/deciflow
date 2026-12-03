@@ -40,6 +40,8 @@ if (result.status === "completed") console.log(result.output);
 
 A decision takes the first matching branch in declaration order, or its `default` branch if none match. An action ends the flow.
 
+Decision evaluators and action callbacks receive the original input and a read-only array of prior decisions from the current run. Entries are in execution order, including repeated visits to the same node. The first callback receives an empty history.
+
 `run()` returns a `trace` and one of these statuses.
 
 - `completed` with the action's `output`.

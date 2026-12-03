@@ -57,6 +57,47 @@ test("cycle limit", async () => {
   assert.equal(r.status, "maxSteps");
   assert.equal(r.trace.length, 3);
 });
+
+test("evaluators receive a snapshot of earlier decisions in each run", async () => {
+  const histories = [];
+  const retry = decision(
+    (limit, history) => {
+      histories.push(history);
+      return history.length + 1 < limit;
+    },
+    {
+      cases: [{ when: (again) => again, next: "retry" }],
+      default: "done",
+    },
+  );
+  const retryFlow = {
+    start: "retry",
+    nodes: { retry, done: action((_, history) => history.length) },
+  };
+
+  const firstRun = await run(retryFlow, 3, { maxSteps: 4 });
+  assert.equal(firstRun.status, "completed");
+  assert.equal(firstRun.output, 3);
+
+  const secondRun = await run(retryFlow, 1, { maxSteps: 2 });
+  assert.equal(secondRun.status, "completed");
+  assert.equal(secondRun.output, 1);
+  assert.deepEqual(histories, [
+    [],
+    firstRun.trace.slice(0, 1),
+    firstRun.trace.slice(0, 2),
+    [],
+  ]);
+});
+
+test("calling evaluate directly defaults to an empty history", async () => {
+  const node = decision((input, history) => [input, history], {
+    cases: [],
+    default: "done",
+  });
+  assert.deepEqual(await node.evaluate("hello"), ["hello", []]);
+});
+
 test("action failure", async () => {
   const r = await run(
     {

@@ -49,3 +49,21 @@ void run(flow, "hello", { maxSteps: 3 });
 defineFlow({ start: "missing", nodes });
 // @ts-expect-error unknown transition
 defineFlow({ start: "check", nodes: { check, reply: nodes.reply } });
+
+const historyAware = decision(
+  (input: string, history) => {
+    // @ts-expect-error decision history is read-only
+    history.pop();
+    const previousInput: string = history[0]?.input ?? input;
+    return previousInput.length;
+  },
+  {
+    cases: [{ when: (length) => length > 0, next: "reply" }],
+    default: "review",
+  },
+);
+void historyAware.evaluate("hello");
+void run(
+  defineFlow({ start: "check", nodes: { ...nodes, check: historyAware } }),
+  "hello",
+);
